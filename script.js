@@ -99,9 +99,10 @@ function initNavigation() {
   }
 }
 
-/* Auto-pause Hero video when scrolled out of view -> Zero lag! */
+/* Auto-pause Hero video when scrolled out of view + bulletproof iOS/Android autoplay */
 function initSmartHeroVideo() {
   const hero = document.getElementById('home');
+  const backdrop = document.getElementById('heroBackdrop');
   const video = document.getElementById('heroBgVideo');
   if (!hero || !video) return;
 
@@ -111,17 +112,61 @@ function initSmartHeroVideo() {
   video.playsInline = true;
   video.setAttribute('muted', '');
   video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+
+  const markPlaying = () => {
+    if (backdrop && !video.paused && video.readyState >= 2) {
+      backdrop.classList.add('is-playing');
+    }
+  };
 
   let isHeroInView = true;
   const tryPlay = () => {
     if (!isHeroInView) return;
-    video.play().catch(() => {});
+    video.muted = true;
+    const p = video.play();
+    if (p && typeof p.then === 'function') {
+      p.then(markPlaying).catch(() => {});
+    }
   };
-  tryPlay();
-  window.addEventListener('touchstart', tryPlay, { once: true, passive: true });
+
+  video.addEventListener('loadedmetadata', tryPlay);
+  video.addEventListener('loadeddata', tryPlay);
+  video.addEventListener('canplay', tryPlay);
+  video.addEventListener('playing', markPlaying);
+  video.addEventListener('timeupdate', () => {
+    if (video.currentTime > 0.02) markPlaying();
+  }, { passive: true });
+
+  // If browser already started playing before DOMContentLoaded
+  if (!video.paused && video.readyState >= 2) {
+    markPlaying();
+  } else {
+    tryPlay();
+  }
+
+  // Unlock on first user gesture if iOS Low Power Mode / strict browser blocked initial autoplay
+  const unlockPlayback = () => {
+    if (!isHeroInView) return;
+    if (video.paused) {
+      tryPlay();
+    } else {
+      markPlaying();
+      window.removeEventListener('touchstart', unlockPlayback);
+      window.removeEventListener('pointerdown', unlockPlayback);
+      window.removeEventListener('scroll', unlockPlayback);
+      window.removeEventListener('click', unlockPlayback);
+    }
+  };
+  window.addEventListener('touchstart', unlockPlayback, { passive: true });
+  window.addEventListener('pointerdown', unlockPlayback, { passive: true });
+  window.addEventListener('scroll', unlockPlayback, { passive: true });
+  window.addEventListener('click', unlockPlayback, { passive: true });
+
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) tryPlay();
   });
+  window.addEventListener('pageshow', tryPlay);
 
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(entries => {

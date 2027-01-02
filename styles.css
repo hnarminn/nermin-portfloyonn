@@ -223,20 +223,56 @@ section[id]:not(#projects) {
   background: var(--color-true-black);
 }
 
+.hero-poster-fallback {
+  position: absolute;
+  inset: -4%;
+  z-index: 0;
+  background: url("images/fish_bg.webp") center 42% / cover no-repeat;
+  animation: heroWaterDrift 14s ease-in-out infinite alternate;
+  will-change: transform;
+  transition: opacity 0.45s ease;
+}
+
+.hero-backdrop.is-playing .hero-poster-fallback {
+  opacity: 0;
+  animation: none;
+}
+
+@keyframes heroWaterDrift {
+  0% { transform: scale(1.04) translate3d(-1.2%, -0.8%, 0); }
+  50% { transform: scale(1.09) translate3d(1.2%, 0.6%, 0); }
+  100% { transform: scale(1.05) translate3d(-0.6%, 1.2%, 0); }
+}
+
 .hero-bg-video {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center 42%;
   filter: contrast(1.08) saturate(1.16) brightness(1.04);
+  transform: translateZ(0);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.hero-backdrop.is-playing .hero-bg-video {
+  opacity: 1;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  /* Avoid CSS filter on mobile <video> so iOS Safari uses direct hardware decode */
+  .hero-bg-video {
+    filter: none;
+  }
 }
 
 .hero-vignette {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   background:
     radial-gradient(ellipse 70% 60% at 50% 48%, rgba(5, 5, 5, 0) 0%, rgba(9, 9, 11, 0.28) 72%, rgba(9, 9, 11, 0.72) 100%),
     linear-gradient(180deg, rgba(5, 5, 5, 0.36) 0%, rgba(5, 5, 5, 0) 28%, rgba(5, 5, 5, 0) 68%, rgba(9, 9, 11, 0.65) 90%, #09090B 100%);
