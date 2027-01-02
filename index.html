@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=final17">
+  <link rel="stylesheet" href="styles.css?v=mobfix18">
 </head>
 <body>
   <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
@@ -37,7 +37,7 @@
         <li><button class="nav-cv-btn trigger-cv-modal">CV ↗</button></li>
       </ul>
 
-      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menyu">☰</button>
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menyu" aria-expanded="false" aria-controls="navLinks">☰</button>
     </div>
   </nav>
 
@@ -641,7 +641,7 @@
             class="restzona-video-player"
             controls
             playsinline
-            preload="metadata"
+            preload="none"
             poster="images/restzona_thumb.jpg"
           >
             <source src="images/restzona_demo.mp4" type="video/mp4">
@@ -723,7 +723,7 @@
       © 2027 <strong>Nərmin Həmidzadə</strong> · Bakı, Azərbaycan
     </div>
     <div class="footer-monument-wrap" id="footerMonumentWrap" aria-label="nərmin">
-      <svg class="footer-monument-svg" id="footerMonumentSvg" viewBox="0 0 1200 280" preserveAspectRatio="xMidYMax meet" role="img" aria-label="nərmin">
+      <svg class="footer-monument-svg" id="footerMonumentSvg" viewBox="0 0 1200 310" preserveAspectRatio="xMidYMax meet" role="img" aria-label="nərmin">
         <defs>
           <linearGradient id="nerminBaseFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#222328" />
@@ -755,9 +755,9 @@
             </feMerge>
           </filter>
         </defs>
-        <text class="footer-monument-text" x="600" y="246" text-anchor="middle" fill="url(#nerminBaseFill)" stroke="url(#nerminBaseStroke)" stroke-width="1.5">nərmin</text>
-        <text class="footer-monument-text" x="600" y="246" text-anchor="middle" fill="url(#nerminSheenGrad)" stroke="url(#nerminRimGrad)" stroke-width="3.2" filter="url(#nerminGlassBloom)">nərmin</text>
-        <text class="footer-monument-text" x="600" y="246" text-anchor="middle" fill="none" stroke="url(#nerminRimGrad)" stroke-width="1.4">nərmin</text>
+        <text class="footer-monument-text" x="600" y="258" text-anchor="middle" fill="url(#nerminBaseFill)" stroke="url(#nerminBaseStroke)" stroke-width="1.5">nərmin</text>
+        <text class="footer-monument-text" x="600" y="258" text-anchor="middle" fill="url(#nerminSheenGrad)" stroke="url(#nerminRimGrad)" stroke-width="3.2" filter="url(#nerminGlassBloom)">nərmin</text>
+        <text class="footer-monument-text" x="600" y="258" text-anchor="middle" fill="none" stroke="url(#nerminRimGrad)" stroke-width="1.4">nərmin</text>
       </svg>
       <div class="footer-monument-fade" aria-hidden="true"></div>
     </div>
@@ -881,6 +881,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=final17"></script></script>
+  <script src="script.js?v=mobfix18"></script>
 </body>
 </html>

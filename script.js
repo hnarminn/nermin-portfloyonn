@@ -48,6 +48,7 @@ function initNavigation() {
     navLinks.forEach(link => {
       link.classList.toggle('active', link.getAttribute('href') === `#${currentId}`);
     });
+    document.body.classList.toggle('in-cascade', currentId === 'projects');
 
     ticking = false;
   };
@@ -65,15 +66,35 @@ function initNavigation() {
   }
 
   if (mobileBtn && navLinksWrap) {
-    mobileBtn.addEventListener('click', () => {
+    const closeMenu = () => {
+      navLinksWrap.classList.remove('open');
+      if (nav) nav.classList.remove('menu-open');
+      mobileBtn.textContent = '☰';
+      mobileBtn.setAttribute('aria-expanded', 'false');
+    };
+
+    mobileBtn.addEventListener('click', e => {
+      e.stopPropagation();
       const open = navLinksWrap.classList.toggle('open');
+      if (nav) nav.classList.toggle('menu-open', open);
       mobileBtn.textContent = open ? '✕' : '☰';
+      mobileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
-    navLinks.forEach(link => {
-      link.addEventListener('click', () => {
-        navLinksWrap.classList.remove('open');
-        mobileBtn.textContent = '☰';
-      });
+
+    navLinksWrap.querySelectorAll('a, button').forEach(el => {
+      el.addEventListener('click', closeMenu);
+    });
+
+    document.addEventListener('click', e => {
+      if (navLinksWrap.classList.contains('open') && nav && !nav.contains(e.target)) {
+        closeMenu();
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && navLinksWrap.classList.contains('open')) {
+        closeMenu();
+      }
     });
   }
 }
@@ -84,13 +105,28 @@ function initSmartHeroVideo() {
   const video = document.getElementById('heroBgVideo');
   if (!hero || !video) return;
 
-  const tryPlay = () => video.play().catch(() => {});
+  // Enforce iOS Safari inline muted autoplay flags programmatically
+  video.muted = true;
+  video.defaultMuted = true;
+  video.playsInline = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+
+  let isHeroInView = true;
+  const tryPlay = () => {
+    if (!isHeroInView) return;
+    video.play().catch(() => {});
+  };
   tryPlay();
   window.addEventListener('touchstart', tryPlay, { once: true, passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) tryPlay();
+  });
 
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
+        isHeroInView = entry.isIntersecting;
         if (entry.isIntersecting) {
           tryPlay();
         } else {
@@ -131,10 +167,12 @@ function initCardsCascade() {
   const isMobile = () => window.innerWidth <= 960;
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Dynamic scroll height on BOTH desktop and mobile so 3D cascade flips smoothly on scroll!
+  // Dynamic scroll height on BOTH desktop and mobile; locked against mobile URL-bar height jitter
+  let lastTrackWidth = window.innerWidth;
   const setTrackHeight = () => {
     const stepPx = isMobile() ? 225 : 285;
-    track.style.height = `${window.innerHeight + maxIndex * stepPx}px`;
+    const baseVh = Math.max(window.innerHeight, 600);
+    track.style.height = `${baseVh + maxIndex * stepPx}px`;
   };
   setTrackHeight();
 
@@ -194,9 +232,9 @@ function initCardsCascade() {
     const activeIdx = Math.max(0, Math.min(maxIndex, Math.round(progress)));
     updateMetaUI(activeIdx);
     const mob = isMobile();
-    const riseStep = mob ? 22 : 44;
-    const depthStep = mob ? 90 : 125;
-    const dropStep = mob ? 210 : 285;
+    const riseStep = mob ? 20 : 44;
+    const depthStep = mob ? 85 : 125;
+    const dropStep = mob ? 145 : 285;
 
     // Update right rail fill & glowing orb
     const ratio = maxIndex > 0 ? progress / maxIndex : 0;
@@ -243,8 +281,13 @@ function initCardsCascade() {
         tz = Math.min(90, neg * 55);        // Leans slightly toward viewer
         rx = -Math.min(105, neg * 68);      // Folds forward toward -105deg
         sc = Math.max(0.86, 1 - neg * 0.07);
-        // Fade start = 1.25, Fade end = 1.95
-        if (neg > 1.2) {
+        if (mob) {
+          // On mobile, fade Pit card cleanly before it approaches the active meta card below
+          if (neg > 0.3) {
+            opacity = Math.max(0, 1 - (neg - 0.3) / 0.62);
+          }
+        } else if (neg > 1.2) {
+          // Fade start = 1.2, Fade end = 1.95
           opacity = Math.max(0, 1 - (neg - 1.2) / 0.75);
         }
         zIdx = Math.round(110 + neg * 10);
@@ -341,10 +384,14 @@ function initCardsCascade() {
 
   window.addEventListener('scroll', syncFromScroll, { passive: true });
   window.addEventListener('resize', () => {
-    setTrackHeight();
-    syncFromScroll();
-    renderDeck(smoothProgress);
-  });
+    // Ignore vertical URL-bar show/hide resizes on mobile to prevent scroll jumping
+    if (Math.abs(window.innerWidth - lastTrackWidth) > 20) {
+      lastTrackWidth = window.innerWidth;
+      setTrackHeight();
+      syncFromScroll();
+      renderDeck(smoothProgress);
+    }
+  }, { passive: true });
 
   // Initial render
   renderDeck(0);
@@ -376,6 +423,11 @@ function initModalsAndLightbox() {
   const cvModal = document.getElementById('cvModal');
   const printCvBtn = document.getElementById('printCvBtn');
 
+  const lockPageScroll = locked => {
+    document.body.style.overflow = locked ? 'hidden' : '';
+    document.documentElement.style.overflow = locked ? 'hidden' : '';
+  };
+
   const openLightbox = (type, src, caption) => {
     if (!lightbox || !lightboxContainer) return;
     lightboxContainer.innerHTML = '';
@@ -394,7 +446,7 @@ function initModalsAndLightbox() {
     }
     if (lightboxCaption) lightboxCaption.textContent = caption || '';
     lightbox.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    lockPageScroll(true);
   };
 
   document.querySelectorAll('.media-lightbox-trigger').forEach(el => {
@@ -414,7 +466,7 @@ function initModalsAndLightbox() {
       e.preventDefault();
       if (cvModal) {
         cvModal.classList.add('open');
-        document.body.style.overflow = 'hidden';
+        lockPageScroll(true);
       }
     });
   });
@@ -424,7 +476,7 @@ function initModalsAndLightbox() {
   document.querySelectorAll('.modal-overlay').forEach(modal => {
     const close = () => {
       modal.classList.remove('open');
-      document.body.style.overflow = '';
+      lockPageScroll(false);
       if (modal === lightbox && lightboxContainer) lightboxContainer.innerHTML = '';
     };
     const btn = modal.querySelector('.modal-close');
@@ -438,7 +490,7 @@ function initModalsAndLightbox() {
         m.classList.remove('open');
         if (m === lightbox && lightboxContainer) lightboxContainer.innerHTML = '';
       });
-      document.body.style.overflow = '';
+      lockPageScroll(false);
     }
   });
 }
@@ -493,9 +545,20 @@ function initAboutLightning() {
     size: 0.9
   };
 
-  // Smooth Canvas 2D electric lightning fallback for phones where WebGL is disabled
+  // Smooth Canvas 2D electric lightning fallback for phones where WebGL is disabled or lost
   const run2DFallback = () => {
-    const ctx = canvas.getContext('2d');
+    let targetCanvas = canvas;
+    let ctx = targetCanvas.getContext('2d');
+    // A canvas bound to a WebGL context cannot return a 2D context; swap in a fresh canvas
+    if (!ctx && targetCanvas.parentNode) {
+      const replacement = document.createElement('canvas');
+      replacement.id = targetCanvas.id;
+      replacement.className = targetCanvas.className;
+      replacement.setAttribute('aria-hidden', 'true');
+      targetCanvas.parentNode.replaceChild(replacement, targetCanvas);
+      targetCanvas = replacement;
+      ctx = targetCanvas.getContext('2d');
+    }
     if (!ctx) return;
 
     let rafId = null;
@@ -503,18 +566,18 @@ function initAboutLightning() {
     const startTime = performance.now();
 
     const resize2D = () => {
-      const w = Math.max(1, Math.floor(section.clientWidth));
-      const h = Math.max(1, Math.floor(section.clientHeight));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const w = Math.max(1, Math.min(1024, Math.floor(section.clientWidth)));
+      const h = Math.max(1, Math.min(1024, Math.floor(section.clientHeight)));
+      if (targetCanvas.width !== w || targetCanvas.height !== h) {
+        targetCanvas.width = w;
+        targetCanvas.height = h;
       }
     };
 
     const drawBolt = t => {
       resize2D();
-      const w = canvas.width;
-      const h = canvas.height;
+      const w = targetCanvas.width;
+      const h = targetCanvas.height;
       ctx.fillStyle = '#050505';
       ctx.fillRect(0, 0, w, h);
 
@@ -598,9 +661,11 @@ function initAboutLightning() {
   }
 
   const resizeCanvas = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, isSmallScreen() ? 1 : 1.5);
-    const displayWidth = Math.max(1, Math.floor(section.clientWidth * dpr));
-    const displayHeight = Math.max(1, Math.floor(section.clientHeight * dpr));
+    const small = isSmallScreen();
+    const dpr = Math.min(window.devicePixelRatio || 1, small ? 1 : 1.5);
+    const maxDim = small ? 1024 : 2048;
+    const displayWidth = Math.max(1, Math.min(maxDim, Math.floor(section.clientWidth * dpr)));
+    const displayHeight = Math.max(1, Math.min(maxDim, Math.floor(section.clientHeight * dpr)));
     if (canvas.width !== displayWidth || canvas.height !== displayHeight) {
       canvas.width = displayWidth;
       canvas.height = displayHeight;
@@ -808,6 +873,12 @@ function initAboutLightning() {
   drawFrame(0.5);
   checkInView();
 
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    stop();
+    run2DFallback();
+  }, { once: true });
+
   window.addEventListener('scroll', checkInView, { passive: true });
   window.addEventListener('resize', () => {
     resizeCanvas();
@@ -985,7 +1056,7 @@ function initFooterMonumentFX() {
     const rect = svg.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     targetX = Math.max(-100, Math.min(1300, ((clientX - rect.left) / rect.width) * 1200));
-    targetY = Math.max(-40, Math.min(320, ((clientY - rect.top) / rect.height) * 280));
+    targetY = Math.max(-40, Math.min(340, ((clientY - rect.top) / rect.height) * 310));
   };
 
   const onMove = (x, y) => {
@@ -1075,8 +1146,12 @@ function initMirrorHall() {
   let angle = 0; // current ring rotation in radians
   let velocity = 0;
   let targetAngle = null;
+  let pointerActive = false;
   let isDragging = false;
+  let dragAxis = null;
+  let activePointerId = null;
   let startX = 0;
+  let startY = 0;
   let lastX = 0;
   let dragDistance = 0;
   let activeIndex = -1;
@@ -1204,39 +1279,76 @@ function initMirrorHall() {
     kick();
   };
 
-  // Pointer drag (desktop mouse + mobile touch)
+  // Pointer drag with 2D axis lock so vertical mobile scrolling never fights horizontal gallery drag
   viewport.addEventListener('pointerdown', e => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    isDragging = true;
-    targetAngle = null;
-    velocity = 0;
+    activePointerId = e.pointerId;
+    pointerActive = true;
     startX = e.clientX;
+    startY = e.clientY;
     lastX = e.clientX;
     dragDistance = 0;
-    viewport.classList.add('is-dragging');
-    kick();
+    if (e.pointerType === 'mouse') {
+      dragAxis = 'x';
+      isDragging = true;
+      targetAngle = null;
+      velocity = 0;
+      viewport.classList.add('is-dragging');
+      kick();
+    } else {
+      dragAxis = null;
+      isDragging = false;
+    }
   });
 
   window.addEventListener('pointermove', e => {
+    if (!pointerActive || e.pointerId !== activePointerId) return;
+    if (!dragAxis) {
+      const totalDx = e.clientX - startX;
+      const totalDy = e.clientY - startY;
+      if (Math.hypot(totalDx, totalDy) < 7) return;
+      if (Math.abs(totalDy) > Math.abs(totalDx) * 1.05) {
+        // Vertical page scroll intent -> release immediately
+        dragAxis = 'y';
+        pointerActive = false;
+        isDragging = false;
+        return;
+      }
+      dragAxis = 'x';
+      isDragging = true;
+      targetAngle = null;
+      velocity = 0;
+      lastX = e.clientX;
+      viewport.classList.add('is-dragging');
+      kick();
+      return;
+    }
     if (!isDragging) return;
     const dx = e.clientX - lastX;
     lastX = e.clientX;
     dragDistance += Math.abs(dx);
-    const sensitivity = viewport.clientWidth <= 768 ? 0.0046 : 0.0028;
+    const sensitivity = viewport.clientWidth <= 768 ? 0.0044 : 0.0028;
     const deltaAngle = -dx * sensitivity;
     angle += deltaAngle;
     velocity = deltaAngle * 0.85;
   }, { passive: true });
 
-  const endDrag = () => {
-    if (!isDragging) return;
-    isDragging = false;
-    viewport.classList.remove('is-dragging');
-    kick();
+  const endDrag = (e, cancelled) => {
+    if (!pointerActive && !isDragging) return;
+    if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
+    pointerActive = false;
+    activePointerId = null;
+    dragAxis = null;
+    if (isDragging) {
+      isDragging = false;
+      viewport.classList.remove('is-dragging');
+      if (cancelled) velocity = 0;
+      kick();
+    }
   };
 
-  window.addEventListener('pointerup', endDrag);
-  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('pointerup', e => endDrag(e, false));
+  window.addEventListener('pointercancel', e => endDrag(e, true));
 
   // Prevent accidental lightbox open right after dragging
   cards.forEach(card => {
